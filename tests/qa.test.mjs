@@ -1168,6 +1168,30 @@ for (const T of TARGETS) {
       }));
     });
 
+    describe("knowledge limits", () => {
+      const rows = (sheet) => sheet.page.evaluate(() => [...document.querySelectorAll("table.kl tbody tr")].map((r) => [r.querySelector("th").textContent, +r.querySelectorAll("td")[1].textContent]));
+      test("limits table: 2x rank, 3x for Scholar and Loremaster favored, Nature's Guide adds a rank and stacks", () => withApp(T, [
+        char({ name: "Klem", playerName: "Kay", classId: "spellblade", background: "Nomad", earnedSP: 300, purchasedSkills: [
+          skill("sp_know_human_free", 1), skill("knowledge_area", 5, "Warfare"), skill("knowledge_area_rare", 5, "Essence"), skill("bg_nomad_know_geography_free", 1)] }),
+        char({ name: "Sage", playerName: "Sue", classId: "caller", background: "Scholar", earnedSP: 300, favorLog: [favor(1, 20)], purchasedSkills: [
+          skill("attunement", 1, "Loremaster"), skill("bg_scholar_knowledge_discount", 5, "Nature"), skill("lore_know", 3, "History"), skill("knowledge_area", 2, "Planes")] }),
+        char({ name: "Plain", playerName: "Pat", earnedSP: 50 }),
+      ], {}, async (app) => {
+        await openCharacter(app, "Kay");
+        let sheet = await printSheet(app);
+        assert.deepEqual(await rows(sheet), [["Essence", 10], ["Warfare", 10], ["Geography", 2], ["Humans", 2]]);
+        assert.match(sheet.text, /shared pool of 14/);
+        assert.ok(sheet.html.indexOf("Knowledge Limits") < sheet.html.indexOf("Resource &amp; Daily Use Trackers"), "table sits above the circles");
+        await back(app); await openCharacter(app, "Sue");
+        sheet = await printSheet(app);
+        assert.deepEqual(await rows(sheet), [["Nature", 18], ["History", 9], ["Planes", 6]], "Scholar common areas are favored");
+        assert.match(sheet.text, /\(Rank 5 \+ 1\) × 3/);
+        await back(app); await openCharacter(app, "Pat");
+        sheet = await printSheet(app);
+        assert.doesNotMatch(sheet.text, /Knowledge Limits/);
+      }));
+    });
+
     // ---------------- Analytics ----------------
     describe("analytics", () => {
       test("Popular Powers by class shows % of characters and % of picks", () => withApp(T, [
