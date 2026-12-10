@@ -1149,6 +1149,25 @@ for (const T of TARGETS) {
       }));
     });
 
+    describe("knowledge points", () => {
+      test("each Knowledge counts on its own; Scholar, Loremaster, free and species ranks all count; Unspent SP prints", () => withApp(T, [
+        char({ name: "Klem", playerName: "Kay", classId: "spellblade", background: "Nomad", earnedSP: 300, purchasedSkills: [
+          skill("sp_know_human_free", 1), skill("knowledge_area", 5, "Warfare"), skill("knowledge_area", 5, "Planes"),
+          skill("knowledge_area_rare", 5, "Essence"), skill("knowledge_area_rare", 5, "Old Gods"), skill("bg_nomad_know_geography_free", 1)] }),
+        char({ name: "Sage", playerName: "Sue", classId: "mage", background: "Scholar", earnedSP: 200, favorLog: [favor(1, 20)], purchasedSkills: [
+          skill("attunement", 1, "Loremaster"), skill("sp_know_human_free", 1), skill("sp_know_human", 2),
+          skill("bg_scholar_knowledge_discount", 5, "Magic"), skill("lore_know", 3, "History")] }),
+      ], {}, async (app) => {
+        await openCharacter(app, "Kay");
+        let sheet = await printSheet(app);
+        assert.equal(await circles(sheet, "Knowledge Points"), 26, "Humans 1, Geography 1, four rank 5 Knowledges at 6 each");
+        assert.match(sheet.text, new RegExp("Unspent SP:\\s*" + (await unspent(app)) + "\\b"));
+        await back(app); await openCharacter(app, "Sue");
+        sheet = await printSheet(app);
+        assert.equal(await circles(sheet, "Knowledge Points"), 12, "Humans 3 + Scholar Magic 6 + Loremaster History 3");
+      }));
+    });
+
     // ---------------- Analytics ----------------
     describe("analytics", () => {
       test("Popular Powers by class shows % of characters and % of picks", () => withApp(T, [
